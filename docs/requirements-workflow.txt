@@ -1,0 +1,18 @@
+1. The business team creates an issue with the required calculation.
+2. The business team assigns the issue to a human analyst.
+3. The human analyst makes corrections to the description.
+4. The human analyst marks the issue as ready for development.
+5. The orchestration agent receives the development signal.
+6. The orchestration agent sends the information to the analyst agent.
+7. The analyst agent reviews the information and determines which applications need to be modified.
+8. The analyst agent asks the developer agent to make the code changes.
+9. The developer agent makes the code changes and adds tests.
+10. The developer agent notifies the analyst agent, providing the pull requests and a changelog of the changes made.
+11. The analyst agent reviews the developer agent’s work:
+  a. If the changes don’t match what was requested, the agent iterates again, up to a maximum of 3 times. Once that limit is reached, it marks the issue as requiring human review.
+  b. If the changes match, the analyst agent updates the issue with the changelog and associated pull requests.
+12. The human analyst reviews the changes together with the human developer.
+13. The human developer validates the code and runs all project tests in the relevant environments.
+14. The human developer merges the code.
+15. The human analyst closes the issue and notifies the business team that the changes have been made, including the deployment date.
+16. DevOps deploys the new version and notifies the business team that it is available.
