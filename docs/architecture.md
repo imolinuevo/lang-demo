@@ -38,7 +38,7 @@ The runtime does not listen for inbound traffic. There is no webhook, HTTP liste
 
 The live runtime authenticates as a GitHub App installed only on `imolinuevo/lang-demo`. Register it with webhooks disabled. Configure the app ID, installation ID, and a reference to a private key stored outside the repository. The runtime uses short-lived installation tokens. The app needs repository contents access to push an issue branch, pull request access to open and update a draft PR, and issues access to read issues, comment, and apply workflow labels. Grant write access for those operations and keep the default branch protected.
 
-The runtime retrieves the selected application files from GitHub by commit and tests proposed edits in a temporary working copy. The calculation use case supports regular Python files under `apps/billing/` and `apps/shipping/`. The apps are independent; there is no shared application code in the POC. The runtime validates paths before publishing and uses GitHub's Git data API to create commits and move the issue branch forward.
+The runtime retrieves application files from GitHub by commit and tests proposed edits in a temporary working copy. The calculation use case is scoped to regular Python files under `apps/billing/`. The runtime validates paths before publishing and uses GitHub's Git data API to create commits and move the issue branch forward.
 
 The test runner uses Landlock and seccomp to run `unittest` with read-only access to the working copy and Python runtime, no network access, and a minimal environment. If isolation cannot be initialized, the check stops with an operational error. The model can propose file content and review it; it does not get GitHub credentials or command access.
 

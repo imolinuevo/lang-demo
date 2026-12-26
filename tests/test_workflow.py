@@ -90,22 +90,21 @@ class ScriptedModel:
         return reply
 
 
-def plan(*apps):
-    return Plan(applications=list(apps), criteria=["Document and test the requested calculation"], clarification="")
+def plan():
+    return Plan(criteria=["Document and test the requested calculation"], clarification="")
 
 
-def implementation(pass_number=1, *, apps=("billing",), failing=False):
-    edits = []
-    for app in apps:
-        source = ROOT / "apps" / app / f"test_{app}.py"
-        expectation = {
-            "billing": 'self.assertEqual(line_total(Decimal("2.005"), 0), Decimal("0.00"))',
-            "shipping": 'self.assertEqual(shipping_cost(Decimal("0.01")), Decimal("5.25"))',
-        }[app]
-        assertion = "self.assertEqual(1, 2)" if failing else expectation
-        extra = f"\n    def test_regression_pass_{pass_number}(self):\n        {assertion}\n"
-        edits.append({"path": source.relative_to(ROOT).as_posix(), "content": source.read_text() + extra})
-    return Implementation(edits=edits, changelog="Adjusted calculation and added coverage.")
+def implementation(pass_number=1, *, failing=False):
+    path = "apps/billing/test_billing.py"
+    expectation = (
+        'self.assertEqual(water_bill_total(Decimal("15"), Decimal("0.1"), Decimal("2.35")), Decimal("15.24"))'
+    )
+    assertion = "self.assertEqual(1, 2)" if failing else expectation
+    extra = f"\n    def test_regression_pass_{pass_number}(self):\n        {assertion}\n"
+    return Implementation(
+        edits=[{"path": path, "content": (ROOT / path).read_text() + extra}],
+        changelog="Adjusted calculation and added coverage.",
+    )
 
 
 APPROVE = Review(approved=True, findings="Looks good")
@@ -116,13 +115,15 @@ def run(github, model, db):
     return run_issue(42, github, {IDENTIFIER: use_case(github, lambda: model)}, db)
 
 
-def test_approval_with_multiple_apps_and_repeat(tmp_path):
+def test_billing_approval_and_repeat(tmp_path):
     github = FakeGitHub()
-    model = ScriptedModel([plan("billing", "shipping"), implementation(apps=("billing", "shipping")), APPROVE])
+    model = ScriptedModel([plan(), implementation(), APPROVE])
     db = tmp_path / "runs.sqlite3"
     result = run(github, model, db)
     assert result["outcome"] == "ready-for-human-validation"
-    assert [entry["passed"] for entry in result["checks"]] == [True, True]
+    [check] = result["checks"]
+    assert check["command"] == "python -m unittest discover -s apps/billing -v"
+    assert check["passed"]
     assert "Draft PR: [#123](https://github.test/pull/123)" in next(iter(github.comments.values()))
     github.labels.clear()  # A completed run does not reopen work.
     assert run(github, model, db)["pr"] == github.pr
@@ -131,7 +132,7 @@ def test_approval_with_multiple_apps_and_repeat(tmp_path):
 
 def test_failed_checks_require_revision_even_if_model_approves(tmp_path):
     github = FakeGitHub()
-    model = ScriptedModel([plan("billing"), implementation(failing=True), APPROVE, implementation(2), APPROVE])
+    model = ScriptedModel([plan(), implementation(failing=True), APPROVE, implementation(2), APPROVE])
     result = run(github, model, tmp_path / "runs.sqlite3")
     assert result["outcome"] == "ready-for-human-validation"
     assert result["revision"] == 1
@@ -141,7 +142,7 @@ def test_failed_checks_require_revision_even_if_model_approves(tmp_path):
 
 def test_exhausts_three_revisions(tmp_path):
     github = FakeGitHub()
-    replies = [plan("billing")]
+    replies = [plan()]
     for number in range(1, 5):
         replies.extend([implementation(number), REJECT])
     result = run(github, ScriptedModel(replies), tmp_path / "runs.sqlite3")
@@ -157,7 +158,7 @@ def test_recovers_after_remote_writes_and_pauses_on_changed_scope(tmp_path):
     db = tmp_path / "runs.sqlite3"
     github.fail_after_draft = True
     with pytest.raises(WorkflowError, match="creating the PR"):
-        run(github, ScriptedModel([plan("billing"), implementation()]), db)
+        run(github, ScriptedModel([plan(), implementation()]), db)
     original = github.body
     github.body = "Changed approved description"
     with pytest.raises(WorkflowError, match="scope"):
@@ -183,8 +184,8 @@ def test_clarification_does_not_create_a_branch(tmp_path):
 
 def test_path_traversal_cannot_publish_changes(tmp_path):
     github = FakeGitHub()
-    bad_edit = Implementation(edits=[{"path": "apps/billing/../shipping/shipping.py", "content": "bad"}], changelog="")
-    result = run(github, ScriptedModel([plan("billing"), *([bad_edit] * 4)]), tmp_path / "runs.sqlite3")
+    bad_edit = Implementation(edits=[{"path": "apps/billing/../../src/lang_demo/runtime.py", "content": "bad"}], changelog="")
+    result = run(github, ScriptedModel([plan(), *([bad_edit] * 4)]), tmp_path / "runs.sqlite3")
     assert result["outcome"] == "needs-human-review"
     assert not github.development_commits
 

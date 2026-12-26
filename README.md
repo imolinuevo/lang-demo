@@ -1,6 +1,22 @@
 # LangGraph workflow POC
 
-This project uses LangGraph and LangChain to take a calculation change from a real GitHub issue to a draft pull request for human review. It operates on [`imolinuevo/lang-demo`](https://github.com/imolinuevo/lang-demo); separate application directories stand in for separate projects. Additional use cases can register their own workflows.
+This project uses LangGraph and LangChain to take a water billing calculation change from a real GitHub issue to a draft pull request for human review. It operates on [`imolinuevo/lang-demo`](https://github.com/imolinuevo/lang-demo). Additional use cases can register their own workflows.
+
+## Example business: Water service provider
+
+The provider bills each client once per month. The [billing app](apps/billing/billing.py) calculates the charge for each period:
+
+**Total = fixed service charge + water used × rate per cubic meter + wastewater fee + other fees.**
+
+Water use is measured in cubic meters (`m³`). Rates and fees are in USD. A `0.00` fee means it does not apply. The service charge still applies when usage is zero. The app rounds the final total to the nearest cent, with half-cents rounded up.
+
+The [sample CSV](apps/billing/sample_water_bills.csv) contains 200 fictional billing records: 50 clients across four monthly periods from January through April 2026. Each row contains a client ID, inclusive period start and end dates, measured water usage, the fixed charge, the per-unit rate, and both fees. Calculate a charge for every client and period with:
+
+```bash
+python apps/billing/billing.py apps/billing/sample_water_bills.csv
+```
+
+The output is a CSV with the client ID, period dates, and `total_usd`. For example, client `C001` in January used 10.5 m³ and owes `15.00 + 10.5 × 2.40 + 8.00 + 0.00 = 48.20 USD`.
 
 ## Local setup and tests
 
@@ -13,11 +29,11 @@ python -m pip install -e '.[test]'
 python -m pytest
 ```
 
-The automated suite uses fake GitHub and model services. It requires no credentials. Billing and shipping have standalone checks at `apps/billing` and `apps/shipping`.
+The automated suite uses fake GitHub and model services. It requires no credentials. Run standalone billing checks with `python -m unittest discover -s apps/billing -v`.
 
 ## Connect to this GitHub repository
 
-1. Make sure the `apps/` directories from this project are on the repository's default branch. Live runs read that branch from GitHub.
+1. Make sure `apps/billing/` is on the repository's default branch. Live runs read that branch from GitHub.
 2. Register a GitHub App with **Webhook → Active** unchecked and install it on `imolinuevo/lang-demo` only. Grant **Contents**, **Issues**, and **Pull requests** read/write repository permissions. Generate a private key and store it outside this checkout.
 3. In the repository, create `ready-for-development`, `use-case:calculation-change`, and `needs-human-review` if they do not already exist.
 4. Set these environment variables in the shell that will run the CLI:
@@ -39,7 +55,7 @@ Checkpoints are stored in `~/.lang-demo/runs.sqlite3` by default. To choose anot
 3. The workflow plans the change, updates the affected applications and tests, and opens one draft PR. The analyst agent reviews the diff and check results.
 4. On approval, the issue receives the draft PR link, changelog, and check results. If the initial implementation and three revisions are all rejected, the issue is marked `needs-human-review` with the unresolved findings. Revisions update the original draft PR in both cases.
 
-For a demo issue, ask for the shipping rate to change from `1.25` to `1.50` per started kilogram while the `4.00` base fee stays the same. Include examples such as `1.00 kg → 5.50` and `1.01 kg → 7.00`. Keep the issue open for the human review, validation, and merge steps.
+For a demo issue, ask the billing app to waive the wastewater fee for periods with zero water use. A client with a `15.00` service charge, `8.00` wastewater fee, and no other fees would owe `15.00` at zero usage and still owe `48.20` at `10.5 m³` billed at `2.40` per cubic meter. Keep the issue open for the human review, validation, and merge steps.
 
 ## Documentation
 

@@ -2,7 +2,7 @@
 
 ## Scope and layout
 
-This repository is a proof of concept for running multiple LangGraph use cases against real GitHub issues in `imolinuevo/lang-demo`. LangChain provides model calls and tool interfaces. The first use case, `calculation-change`, treats separate directories in this repository as separate applications.
+This repository is a proof of concept for running LangGraph use cases against real GitHub issues in `imolinuevo/lang-demo`. LangChain provides model calls and tool interfaces. The first use case, `calculation-change`, works on the water service provider's billing app.
 
 Read [the architecture](docs/architecture.md) before changing the shared runtime, and read [the relevant use-case documentation](docs/use-cases/calculation-change.md) before changing workflow behavior. The original business requirements are in [docs/requirements-workflow.txt](docs/requirements-workflow.txt).
 
@@ -28,4 +28,4 @@ The layout is:
 
 Follow the [local setup in the README](README.md#local-setup-and-tests) to install dependencies. Run `python -m pytest` from the repository root. Runtime and graph tests must run without GitHub credentials or a live model.
 
-For changes to the sample apps, use `python -m unittest discover -s apps/billing -v` and `python -m unittest discover -s apps/shipping -v` as applicable. Report failures or checks that could not run. The project does not configure a separate formatter or linter.
+For changes to the billing app, use `python -m unittest discover -s apps/billing -v`. Report failures or checks that could not run. The project does not configure a separate formatter or linter.

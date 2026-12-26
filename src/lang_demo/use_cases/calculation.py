@@ -1,6 +1,6 @@
 import json
 from datetime import datetime, timezone
-from typing import Literal, TypedDict
+from typing import TypedDict
 
 from langchain_core.language_models import BaseChatModel
 from langgraph.graph import END, START, StateGraph
@@ -12,10 +12,7 @@ from ..workspace import Application, Workspace, diff_files, is_application_file
 
 IDENTIFIER = "calculation-change"
 MAX_REVISIONS = 3
-APPS = {
-    "billing": Application("apps/billing", "Line item and invoice amounts"),
-    "shipping": Application("apps/shipping", "Shipping amounts based on shipment weight"),
-}
+BILLING = Application("apps/billing", "Water service bills by billing period")
 
 
 class StructuredOutput(BaseModel):
@@ -23,9 +20,8 @@ class StructuredOutput(BaseModel):
 
 
 class Plan(StructuredOutput):
-    applications: list[Literal["billing", "shipping"]] = Field(description="Affected application IDs")
     criteria: list[str]
-    clarification: str = Field(description="Question for the analyst, or an empty string")
+    clarification: str = Field(description="Question or scope concern for the analyst, or an empty string")
 
 
 class Edit(StructuredOutput):
@@ -82,7 +78,7 @@ def validate_issue(issue):
 
 
 def use_case(github, model_factory):
-    return UseCase(1, validate_issue, lambda saver, verify: build_graph(github, model_factory, saver, verify))
+    return UseCase(2, validate_issue, lambda saver, verify: build_graph(github, model_factory, saver, verify))
 
 
 def build_graph(github, model_factory, saver, verify):
@@ -90,13 +86,14 @@ def build_graph(github, model_factory, saver, verify):
 
     def plan(state):
         if not state["issue"]["body"].strip():
-            return {"findings": "What calculation should change, and what result is expected?"}
+            return {"findings": "What water billing calculation should change, and what result is expected?"}
         result = ask(model_factory(), Plan,
-                     "Extract acceptance criteria for a calculation change and select affected applications. "
-                     "Ask a specific question if the calculation or ownership is unclear.",
-                     {"issue": state["issue"], "apps": {key: app.description for key, app in APPS.items()}})
-        if result.clarification.strip() or not result.applications or not any(item.strip() for item in result.criteria):
-            return {"findings": result.clarification.strip() or "Clarify the calculation and affected applications."}
+                     "Extract acceptance criteria for a water billing calculation change. "
+                     "Ask a specific question if the calculation is unclear. "
+                     "If the request falls outside this scope, explain why in the clarification field.",
+                     {"issue": state["issue"], "application": BILLING.description})
+        if result.clarification.strip() or not any(item.strip() for item in result.criteria):
+            return {"findings": result.clarification.strip() or "Clarify the requested water billing calculation."}
         return {"plan": result.model_dump(), "revision": 0, "findings": ""}
 
     def prepare(state):
@@ -114,12 +111,12 @@ def build_graph(github, model_factory, saver, verify):
         return {"base": base, "base_commit": head, "parent": head, "branch": branch, "timestamp": now()}
 
     def develop(state):
-        apps = [APPS[key] for key in dict.fromkeys(state["plan"]["applications"])]
+        apps = [BILLING]
         parent_tree = github.commit_tree(state["parent"])
         current, modes = workspace.source(parent_tree, apps)
         result = ask(model_factory(), Implementation,
                      "Implement the agreed calculation and add regression tests using unittest. "
-                     "Return complete contents of edited or added Python files within the selected directories. "
+                     f"Return complete contents of edited or added Python files under {BILLING.directory}/. "
                      "Preserve unrelated behavior. Do not propose other paths or changing the test runner.",
                      {"issue": state["issue"], "plan": state["plan"], "findings": state["findings"], "files": current})
         edits = {}
