@@ -36,15 +36,17 @@ The automated suite uses fake GitHub and model services. It requires no credenti
 1. Make sure `apps/billing/` is on the repository's default branch. Live runs read that branch from GitHub.
 2. Register a GitHub App with **Webhook → Active** unchecked and install it on `imolinuevo/lang-demo` only. Grant **Contents**, **Issues**, and **Pull requests** read/write repository permissions. Generate a private key and store it outside this checkout.
 3. In the repository, create `ready-for-development`, `use-case:calculation-change`, and `needs-human-review` if they do not already exist.
-4. Set these environment variables in the shell that will run the CLI:
+4. Add the credentials and model settings to the ignored `.env` file in the repository root. The CLI loads this file automatically; shell environment variables take precedence. The repository includes a `.env.example` template.
 
 | Variable | Value |
 | --- | --- |
 | `GITHUB_APP_ID` | The numeric App ID from the GitHub App settings. |
 | `GITHUB_INSTALLATION_ID` | The numeric ID in the App installation settings URL. |
 | `GITHUB_APP_PRIVATE_KEY_FILE` | Path to the App's private key file. |
-| `OPENAI_API_KEY` | API key for the model provider. |
-| `LANG_DEMO_MODEL` | An OpenAI model that supports structured outputs, such as `gpt-4.1-mini`. |
+| `GROQ_API_KEY` | API key from [Groq Console](https://console.groq.com/keys). Keep it out of the repository. |
+| `LANG_DEMO_MODEL` | A Groq model that supports structured outputs, such as `openai/gpt-oss-120b`. |
+
+The local `.env` is ignored by Git. Do not commit it or paste its secrets into source files or logs. If you prefer not to keep secrets in a file, export them in the shell instead.
 
 Checkpoints are stored in `~/.lang-demo/runs.sqlite3` by default. To choose another local directory, set `LANG_DEMO_STATE_DIR`. Use the same directory to resume a run. Live runs send the issue, relevant application files, and review evidence to the configured model.
 

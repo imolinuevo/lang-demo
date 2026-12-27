@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 import httpx
+from dotenv import load_dotenv
 from langchain.chat_models import init_chat_model
 
 from .errors import WorkflowError
@@ -14,7 +15,7 @@ from .use_cases.calculation import IDENTIFIER, use_case
 def required_env(name):
     value = os.environ.get(name, "").strip()
     if not value:
-        raise WorkflowError(f"Set the {name} environment variable before running the live workflow.")
+        raise WorkflowError(f"Set {name} in the environment or .env before running the live workflow.")
     return value
 
 
@@ -37,17 +38,21 @@ def model_factory():
         nonlocal model
         if model is None:
             name = required_env("LANG_DEMO_MODEL")
-            required_env("OPENAI_API_KEY")
+            api_key = required_env("GROQ_API_KEY")
             try:
-                model = init_chat_model(name, model_provider="openai", timeout=90, max_retries=1)
+                model = init_chat_model(
+                    name, model_provider="openai", base_url="https://api.groq.com/openai/v1",
+                    api_key=api_key, timeout=90, max_retries=1,
+                )
             except Exception as error:
-                raise WorkflowError(f"Could not configure the OpenAI model ({type(error).__name__}).") from error
+                raise WorkflowError(f"Could not configure the Groq model ({type(error).__name__}).") from error
         return model
 
     return get_model
 
 
 def main():
+    load_dotenv(Path.cwd() / ".env")
     parser = argparse.ArgumentParser(description="Run a local workflow against a GitHub issue.")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="start or resume a ready issue")
