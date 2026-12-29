@@ -61,7 +61,16 @@ For a demo issue, ask the billing app to waive the wastewater fee for periods wi
 
 ## Documentation
 
+- [Interactive architecture presentation](docs/architecture-slides.html)
 - [Repository instructions](AGENTS.md)
 - [Architecture and test strategy](docs/architecture.md)
 - [Calculation change use case](docs/use-cases/calculation-change.md)
 - [Original workflow requirements](docs/requirements-workflow.txt)
+
+To view the slides locally, run this from the repository root:
+
+```bash
+python -m http.server 8000 --bind 0.0.0.0 --directory docs
+```
+
+Open <http://127.0.0.1:8000/architecture-slides.html>. Select a graph node to explore its source files and embedded code excerpts.
